@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 
 import { MarathonApp } from "@/components/marathon-app";
@@ -50,15 +50,37 @@ function renderApp(today = "2026-12-10") {
 const card = (name: string) => screen.getByRole("article", { name });
 
 describe("마라톤 일정", () => {
-  test("다가오는 대회와 지난 대회를 나눠 보여준다", () => {
+  const articleNames = () => screen.getAllByRole("article").map((a) => within(a).getByText(/마라톤/).textContent);
+
+  test("예정된 통제 대회가 없으면 지난 통제 대회를 맨 위에 펼쳐 두고 안내한다", () => {
     renderApp();
 
     expect(screen.getByRole("heading", { level: 1, name: "서울 마라톤 교통통제 지도" })).toBeInTheDocument();
     const headings = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
-    expect(headings).toEqual(["다가오는 대회", "지난 대회"]);
+    expect(headings).toEqual(["도로 통제 대회", "그 밖의 대회"]);
+    expect(screen.getByText("예정된 도로 통제 대회가 없어, 가장 최근에 열린 대회로 통제 지도를 보여 드립니다.")).toBeInTheDocument();
 
-    const articles = screen.getAllByRole("article").map((a) => within(a).getByText(/마라톤/).textContent);
-    expect(articles).toEqual(["공원 겨울 마라톤", "취소된 겨울 마라톤", "2026 JTBC 서울마라톤"]);
+    // The cancelled race is a one-line row, not a card, and the past list is empty.
+    expect(articleNames()).toEqual(["2026 JTBC 서울마라톤", "공원 겨울 마라톤"]);
+    expect(screen.queryByText(/지난 대회/)).not.toBeInTheDocument();
+  });
+
+  test("예정된 통제 대회가 있으면 안내 없이 맨 위에 두고, 지난 대회는 접힌 목록에 넣는다", () => {
+    const pastRace: ScheduledRace = { ...parkRace, id: "past-run", name: "지난 가을 마라톤", date: "2026-10-01" };
+    const upcomingJtbc: ScheduledRace = { ...jtbc, date: "2026-12-20" };
+    render(
+      <MarathonApp
+        races={races}
+        schedule={{ checkedOn: "2026-12-10", sources: [], races: [pastRace, parkRace, upcomingJtbc] }}
+        today="2026-12-10"
+      />
+    );
+
+    expect(screen.queryByText(/가장 최근에 열린 대회로/)).not.toBeInTheDocument();
+    expect(articleNames()).toEqual(["2026 JTBC 서울마라톤", "공원 겨울 마라톤", "지난 가을 마라톤"]);
+    const pastList = screen.getByText("지난 대회 (1)").closest("details")!;
+    expect(pastList).not.toHaveAttribute("open");
+    expect(within(pastList).getByRole("article", { name: "지난 가을 마라톤" })).toBeInTheDocument();
   });
 
   test("통제가 없는 대회도 시간, 장소, 공식 페이지를 보여준다", () => {
@@ -80,21 +102,28 @@ describe("마라톤 일정", () => {
     const race = card("2026 JTBC 서울마라톤");
 
     expect(within(race).getByText("종료")).toBeInTheDocument();
+    expect(within(race).getByText("도로 통제 있음")).toBeInTheDocument();
     expect(within(race).getByText("통제 07:20–13:54")).toBeInTheDocument();
     expect(within(race).getByText("통제 05:00–11:00")).toBeInTheDocument();
     expect(within(race).getByRole("link", { name: "주최 측 공식 안내" })).toHaveAttribute("href", "https://marathon.jtbc.com/65");
   });
 
-  test("취소된 대회는 취소 표시와 공식 페이지 링크를 보여준다", () => {
+  test("취소된 대회는 접힌 목록에 날짜, 이름, 취소 공지 링크만 한 줄로 보여준다", () => {
     renderApp();
-    const cancelled = card("취소된 겨울 마라톤");
+    const list = screen.getByText("취소된 대회 (1)").closest("details")!;
 
-    expect(within(cancelled).getByText("취소")).toBeInTheDocument();
-    expect(within(cancelled).queryByText("상암 월드컵공원")).not.toBeInTheDocument();
-    expect(within(cancelled).getByRole("link", { name: "취소 공지 보기" })).toHaveAttribute("href", "https://example.com/cancelled");
+    expect(list).not.toHaveAttribute("open");
+    const row = within(list).getByText("취소된 겨울 마라톤").closest("li")!;
+    expect(within(row).getByText("12/20 (일)")).toBeInTheDocument();
+    expect(within(row).queryByText("상암 월드컵공원")).not.toBeInTheDocument();
+    expect(within(row).getByRole("link", { name: "취소 공지" })).toHaveAttribute("href", "https://example.com/cancelled");
   });
 
-  test("대회 당일에는 오늘 표시를 보여준다", () => {
+  test("다가오는 대회에는 남은 날수를, 대회 당일에는 오늘 표시를 보여준다", () => {
+    renderApp();
+    expect(within(card("공원 겨울 마라톤")).getByText("D-3")).toBeInTheDocument();
+    cleanup();
+
     renderApp("2026-12-13");
     expect(within(card("공원 겨울 마라톤")).getByText("오늘")).toBeInTheDocument();
   });

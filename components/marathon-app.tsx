@@ -17,8 +17,8 @@ import { Slider } from "@/components/ui/slider";
 import { Spinner } from "@/components/ui/spinner";
 import { closedSegmentIds, timeOptions, type Race } from "@/lib/closures";
 import { courseGeometry, courseOptions, getRaceCourses } from "@/lib/courses";
-import { formatDistance, formatDuration, formatRaceDate } from "@/lib/format";
-import { splitByDate, type Schedule, type ScheduledRace } from "@/lib/schedule";
+import { formatDistance, formatDuration, formatRaceDate, formatShortDate } from "@/lib/format";
+import { groupRaces, type Schedule, type ScheduledRace } from "@/lib/schedule";
 
 type RouteResult = { coordinates: LngLat[]; distanceM: number; durationS: number; avoidedCount: number; time: string };
 
@@ -56,7 +56,7 @@ export function MarathonApp({ races, schedule, today }: Props) {
     [raceCourses, view]
   );
   const closedIds = useMemo(() => (race ? closedSegmentIds(race, time) : []), [race, time]);
-  const { upcoming, past } = useMemo(() => splitByDate(schedule.races, today), [schedule, today]);
+  const groups = useMemo(() => groupRaces(schedule.races, today), [schedule, today]);
   const selectedSegment = race?.segments.features.find((f) => f.properties.id === selectedSegmentId)?.properties;
 
   function resetRoute() {
@@ -167,22 +167,49 @@ export function MarathonApp({ races, schedule, today }: Props) {
             renderCards([openRace])
           ) : (
             <>
-              <h3 className="text-sm font-medium text-muted-foreground">다가오는 대회</h3>
-              {upcoming.length > 0 ? (
-                renderCards(upcoming)
+              <h3 className="text-sm font-medium text-muted-foreground">도로 통제 대회</h3>
+              {groups.closureIsPast && (
+                <p className="text-sm text-muted-foreground">예정된 도로 통제 대회가 없어, 가장 최근에 열린 대회로 통제 지도를 보여 드립니다.</p>
+              )}
+              {groups.closure.length > 0 ? (
+                renderCards(groups.closure)
               ) : (
                 <Empty className="border">
                   <EmptyHeader>
-                    <EmptyTitle>예정된 대회가 없습니다</EmptyTitle>
-                    <EmptyDescription>새 대회 일정이 확인되면 여기에 추가됩니다.</EmptyDescription>
+                    <EmptyTitle>예정된 도로 통제 대회가 없습니다</EmptyTitle>
+                    <EmptyDescription>도로를 통제하는 대회가 확인되면 여기에 추가됩니다.</EmptyDescription>
                   </EmptyHeader>
                 </Empty>
               )}
-              {past.length > 0 && (
+              {groups.others.length > 0 && (
                 <>
-                  <h3 className="mt-2 text-sm font-medium text-muted-foreground">지난 대회</h3>
-                  {renderCards(past)}
+                  <h3 className="mt-2 text-sm font-medium text-muted-foreground">그 밖의 대회</h3>
+                  {renderCards(groups.others)}
                 </>
+              )}
+              {groups.cancelled.length > 0 && (
+                <details className="mt-2 rounded-2xl border px-4 py-3">
+                  <summary className="cursor-pointer text-sm font-medium text-muted-foreground">
+                    취소된 대회 ({groups.cancelled.length})
+                  </summary>
+                  <ul className="mt-3 flex flex-col gap-2 text-sm">
+                    {groups.cancelled.map((r) => (
+                      <li key={r.id} className="flex flex-wrap items-baseline gap-x-2">
+                        <span className="text-muted-foreground tabular-nums">{formatShortDate(r.date)}</span>
+                        <span className="line-through decoration-muted-foreground/60">{r.name}</span>
+                        <a className="ml-auto underline underline-offset-2" href={r.officialUrl} target="_blank" rel="noopener noreferrer">
+                          취소 공지
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+              {groups.past.length > 0 && (
+                <details className="rounded-2xl border px-4 py-3">
+                  <summary className="cursor-pointer text-sm font-medium text-muted-foreground">지난 대회 ({groups.past.length})</summary>
+                  <div className="mt-3 flex flex-col gap-3">{renderCards(groups.past)}</div>
+                </details>
               )}
               <p className="text-xs text-muted-foreground">
                 일정과 취소 여부는 {schedule.checkedOn}에 각 대회 주최 측 공식 페이지에서 확인했습니다. 후보 대회는{" "}
