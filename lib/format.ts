@@ -10,10 +10,19 @@ export function formatDuration(seconds: number): string {
   return rest ? `${hours}시간 ${rest}분` : `${hours}시간`;
 }
 
+function weekday(date: string): string {
+  // Noon in Seoul is still the same calendar day in UTC.
+  return ["일", "월", "화", "수", "목", "금", "토"][new Date(`${date}T12:00:00+09:00`).getUTCDay()];
+}
+
 /** "2026-11-01" → "2026년 11월 1일 (일)" */
 export function formatRaceDate(date: string): string {
-  // Noon in Seoul is still the same calendar day in UTC.
-  const weekday = ["일", "월", "화", "수", "목", "금", "토"][new Date(`${date}T12:00:00+09:00`).getUTCDay()];
   const [y, m, day] = date.split("-").map(Number);
-  return `${y}년 ${m}월 ${day}일 (${weekday})`;
+  return `${y}년 ${m}월 ${day}일 (${weekday(date)})`;
+}
+
+/** "2026-11-01" → "11/1 (일)" */
+export function formatShortDate(date: string): string {
+  const [, m, day] = date.split("-").map(Number);
+  return `${m}/${day} (${weekday(date)})`;
 }

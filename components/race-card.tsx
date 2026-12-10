@@ -3,7 +3,8 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Race } from "@/lib/closures";
 import { formatRaceDate } from "@/lib/format";
-import type { ScheduledRace } from "@/lib/schedule";
+import { daysUntil, type ScheduledRace } from "@/lib/schedule";
+import { cn } from "cn";
 
 type Props = {
   race: ScheduledRace;
@@ -19,22 +20,27 @@ type Props = {
 };
 
 export function RaceCard({ race, today, closure, closureExpanded, onToggleClosure, hasCourse, courseExpanded, onToggleCourse }: Props) {
-  const status = race.cancelled ? "취소" : race.date < today ? "종료" : race.date === today ? "오늘" : null;
+  const days = daysUntil(race.date, today);
+  const status = race.cancelled
+    ? { label: "취소", variant: "destructive" as const }
+    : days < 0
+      ? { label: "종료", variant: "secondary" as const }
+      : days === 0
+        ? { label: "오늘", variant: "default" as const }
+        : { label: `D-${days}`, variant: "outline" as const };
   const titleId = `race-${race.id}-title`;
 
   return (
-    <Card size="sm" aria-labelledby={titleId} role="article">
+    <Card size="sm" aria-labelledby={titleId} role="article" className={cn(closure && !race.cancelled && "ring-2 ring-primary/60")}>
       <CardHeader>
         <CardTitle id={titleId}>{race.name}</CardTitle>
         <CardDescription>
           {formatRaceDate(race.date)}
           {race.startTime && ` · ${race.startTime} 출발`}
         </CardDescription>
-        {status && (
-          <CardAction>
-            <Badge variant={status === "취소" ? "destructive" : status === "오늘" ? "default" : "secondary"}>{status}</Badge>
-          </CardAction>
-        )}
+        <CardAction>
+          <Badge variant={status.variant}>{status.label}</Badge>
+        </CardAction>
       </CardHeader>
       {/* A cancelled race only needs its name, date and the organizer's notice. */}
       {!race.cancelled && (
@@ -56,6 +62,10 @@ export function RaceCard({ race, today, closure, closureExpanded, onToggleClosur
             )}
           </dl>
           {closure ? (
+            <>
+            <div>
+              <Badge>도로 통제 있음</Badge>
+            </div>
             <ul className="flex flex-col gap-1">
               {closure.courses.map((course) => (
                 <li key={course.id}>
@@ -66,6 +76,7 @@ export function RaceCard({ race, today, closure, closureExpanded, onToggleClosur
                 </li>
               ))}
             </ul>
+            </>
           ) : (
             <div>
               <Badge variant="outline">{race.roadClosure === "none" ? "도로 통제 없음 (공원·하천변 코스)" : "도로 통제 정보 없음"}</Badge>
