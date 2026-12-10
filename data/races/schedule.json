@@ -1,0 +1,102 @@
+{
+  "checkedOn": "2026-12-10",
+  "sources": [
+    { "label": "마라톤 캘린더(marathon82)", "url": "https://marathon82.com/" }
+  ],
+  "races": [
+    {
+      "id": "jtbc-seoul-2026",
+      "name": "2026 JTBC 서울마라톤",
+      "date": "2026-11-01",
+      "startTime": null,
+      "venue": "광화문광장(풀코스) · 상암월드컵공원(10km)",
+      "distances": ["풀코스", "10km"],
+      "organizer": "JTBC",
+      "officialUrl": "https://marathon.jtbc.com/65",
+      "roadClosure": "map",
+      "closureRaceId": "jtbc-seoul-2026"
+    },
+    {
+      "id": "gibu-kids-run-2026",
+      "name": "2026 소년소녀 가장 돕기 기부런",
+      "date": "2026-12-12",
+      "startTime": null,
+      "venue": "월드컵공원 평화광장 (마포구 상암동)",
+      "distances": ["10km", "5km", "걷기"],
+      "organizer": "(주)소풍",
+      "officialUrl": "https://gibukidsrun.kr/",
+      "roadClosure": "none",
+      "cancelled": true
+    },
+    {
+      "id": "positive-power-2026",
+      "name": "제3회 긍정의 힘 마라톤",
+      "date": "2026-12-12",
+      "startTime": null,
+      "venue": "신정교 하부 영롱이 억새구장",
+      "distances": ["하프", "10km", "5km"],
+      "organizer": "한국유튜브방송협회",
+      "officialUrl": "https://powerrun.kr/",
+      "roadClosure": "unknown",
+      "cancelled": true
+    },
+    {
+      "id": "bamseom-2026-12",
+      "name": "제5회 밤섬마라톤",
+      "date": "2026-12-13",
+      "startTime": "08:00",
+      "venue": "상암 월드컵공원 평화광장 (마포구 월드컵로 251)",
+      "distances": ["하프", "10km", "5km"],
+      "organizer": "(사)대한생활체육연맹",
+      "officialUrl": "http://bamseom.com/",
+      "roadClosure": "none"
+    },
+    {
+      "id": "youngrun-relay-2026",
+      "name": "제2회 청춘 릴레이 마라톤",
+      "date": "2026-12-19",
+      "startTime": null,
+      "venue": "상암월드컵공원 평화의광장",
+      "distances": ["하프", "10km", "5km"],
+      "organizer": "(사)재한다문화총연합회",
+      "officialUrl": "http://youngrun.kr/",
+      "roadClosure": "unknown",
+      "cancelled": true
+    },
+    {
+      "id": "slowrun-2026",
+      "name": "2026 슬로우런마라톤",
+      "date": "2026-12-20",
+      "startTime": null,
+      "venue": "월드컵공원 평화광장 (마포구 월드컵로 251)",
+      "distances": ["10km", "5km"],
+      "organizer": "(사)마포공동체라디오",
+      "officialUrl": "https://slowrun.kr/",
+      "roadClosure": "unknown",
+      "cancelled": true
+    },
+    {
+      "id": "korea-season-race-2026",
+      "name": "2026 코리아시즌 레이스",
+      "date": "2026-12-26",
+      "startTime": null,
+      "venue": "상암 월드컵공원 평화광장",
+      "distances": ["하프", "10km", "5km"],
+      "organizer": "(사)한국경비원협회중앙회",
+      "officialUrl": "http://k-run.kr/",
+      "roadClosure": "unknown",
+      "cancelled": true
+    },
+    {
+      "id": "sunrise-run-2027",
+      "name": "2027 제11회 새해일출런",
+      "date": "2027-01-01",
+      "startTime": "09:00",
+      "venue": "신정교 하부 육상트랙구장 (영등포구 영등포로2길 62)",
+      "distances": ["하프", "10km", "5km"],
+      "organizer": "(사)대한생활체육마라톤협회",
+      "officialUrl": "http://xn--zl2bt5ndwfh3g20k.kr/",
+      "roadClosure": "none"
+    }
+  ]
+}

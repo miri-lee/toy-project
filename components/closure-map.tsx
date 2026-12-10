@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Spinner } from "@/components/ui/spinner";
 import type { Race } from "@/lib/closures";
+import type { CourseGeometry } from "@/lib/courses";
 
 export type LngLat = [number, number];
 
@@ -13,6 +14,8 @@ type Props = {
   race: Race | null;
   closedIds: string[];
   route: LngLat[] | null;
+  /** A race course to draw instead of closures (races without road closures). */
+  course: CourseGeometry | null;
   from: LngLat | null;
   to: LngLat | null;
   /** When set, the next map click picks this point instead of doing nothing. */
@@ -43,6 +46,14 @@ function themeColor(variable: string): string {
 
 const toLatLng = ([lng, lat]: LngLat) => new kakao.maps.LatLng(lat, lng);
 
+function turnElement(text: string) {
+  const el = document.createElement("div");
+  el.className =
+    "rounded-full border border-primary bg-background px-2 py-0.5 text-[11px] font-medium text-foreground shadow-sm whitespace-nowrap";
+  el.textContent = text;
+  return el;
+}
+
 function pinElement(text: string) {
   const el = document.createElement("div");
   el.className =
@@ -51,7 +62,7 @@ function pinElement(text: string) {
   return el;
 }
 
-export function ClosureMap({ race, closedIds, route, from, to, pickTarget, onPick, onSelectSegment }: Props) {
+export function ClosureMap({ race, closedIds, route, course, from, to, pickTarget, onPick, onSelectSegment }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<kakao.maps.Map | null>(null);
   const segmentLinesRef = useRef(new Map<string, kakao.maps.Polyline>());
@@ -144,6 +155,34 @@ export function ClosureMap({ race, closedIds, route, from, to, pickTarget, onPic
       line.setMap(null);
     };
   }, [route, status]);
+
+  // Race course line with start and turnaround markers.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (status !== "ready" || !map || !course) return;
+    const path = course.line.map(toLatLng);
+    const casing = new kakao.maps.Polyline({ map, path, strokeColor: themeColor("--background"), strokeWeight: 9, strokeOpacity: 1, zIndex: 3 });
+    const line = new kakao.maps.Polyline({ map, path, strokeColor: themeColor("--primary"), strokeWeight: 5, strokeOpacity: 0.9, zIndex: 4 });
+    const markers = course.markers.map(
+      (marker) =>
+        new kakao.maps.CustomOverlay({
+          map,
+          position: toLatLng(marker.at),
+          content: marker.kind === "start" ? pinElement(marker.label) : turnElement(marker.label),
+          yAnchor: marker.kind === "start" ? 1.3 : 0.5,
+          zIndex: marker.kind === "start" ? 6 : 5,
+        })
+    );
+    const bounds = new kakao.maps.LatLngBounds();
+    path.forEach((p) => bounds.extend(p));
+    map.relayout();
+    map.setBounds(bounds, 40, 40, 40, 40);
+    return () => {
+      casing.setMap(null);
+      line.setMap(null);
+      markers.forEach((marker) => marker.setMap(null));
+    };
+  }, [course, status]);
 
   // Start and end pins.
   useEffect(() => {

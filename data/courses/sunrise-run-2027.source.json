@@ -1,0 +1,34 @@
+{
+  "raceId": "sunrise-run-2027",
+  "officialCourseUrl": "http://xn--zl2bt5ndwfh3g20k.kr/run/9003.asp?T=1",
+  "checkedOn": "2026-12-10",
+  "note": "Traced along the Anyangcheon riverside path from the organizer's course map. Out-and-back legs are drawn on one bank; the official map runs out and back on opposite banks.",
+  "courses": [
+    {
+      "id": "5k",
+      "label": "5km",
+      "legs": [
+        { "waypoints": [[126.8807, 37.51745], [126.87946, 37.52003], [126.87788, 37.52616], [126.87991, 37.52833], [126.88398, 37.52959], [126.8876, 37.53266]],
+          "cutAtM": 2500, "retrace": true, "endLabel": "희망잠수교 부근 반환" }
+      ]
+    },
+    {
+      "id": "10k",
+      "label": "10km",
+      "legs": [
+        { "waypoints": [[126.8807, 37.51745], [126.87946, 37.52003], [126.87788, 37.52616], [126.87991, 37.52833], [126.88398, 37.52959], [126.8876, 37.53266], [126.878, 37.55382]],
+          "retrace": true, "endLabel": "안양천 합수부 반환" }
+      ]
+    },
+    {
+      "id": "half",
+      "label": "하프",
+      "legs": [
+        { "waypoints": [[126.8807, 37.51745], [126.87946, 37.52003], [126.87788, 37.52616], [126.87991, 37.52833], [126.88398, 37.52959], [126.8876, 37.53266], [126.878, 37.55382]],
+          "retrace": true, "endLabel": "안양천 합수부 1차 반환" },
+        { "waypoints": [[126.8807, 37.51745], [126.87337, 37.50871], [126.87843, 37.47535]],
+          "cutAtM": 5075, "retrace": true, "endLabel": "광명교 상류 2차 반환" }
+      ]
+    }
+  ]
+}
