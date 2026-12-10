@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 
 import { MarathonApp } from "@/components/marathon-app";
 import { races } from "@/lib/closures";
-import type { ScheduledRace } from "@/lib/schedule";
+import { schedule, type ScheduledRace } from "@/lib/schedule";
 
 const jtbc: ScheduledRace = {
   id: "jtbc-seoul-2026",
@@ -109,12 +109,57 @@ describe("통제 구간 펼치기와 접기", () => {
     expect(screen.getByRole("heading", { name: "시각별 통제" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "통제 구간 피해 가기" })).toBeInTheDocument();
 
-    const collapse = within(race).getByRole("button", { name: "통제 구간 접기" });
+    const collapse = within(card("2026 JTBC 서울마라톤")).getByRole("button", { name: "통제 구간 접기" });
     expect(collapse).toHaveAttribute("aria-expanded", "true");
     fireEvent.click(collapse);
 
     expect(screen.queryByRole("heading", { name: "시각별 통제" })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "통제 구간 피해 가기" })).not.toBeInTheDocument();
-    expect(within(race).getByRole("button", { name: "통제 구간 보기" })).toHaveAttribute("aria-expanded", "false");
+    expect(within(card("2026 JTBC 서울마라톤")).getByRole("button", { name: "통제 구간 보기" })).toHaveAttribute("aria-expanded", "false");
+  });
+});
+
+describe("대회 코스 보기", () => {
+  const bamseom = schedule.races.find((r) => r.id === "bamseom-2026-12")!;
+
+  function renderWithCourse() {
+    render(<MarathonApp races={races} schedule={{ checkedOn: "2026-12-10", sources: [], races: [jtbc, bamseom] }} today="2026-12-10" />);
+  }
+
+  test("코스가 있는 대회만 코스 보기 버튼을 보여준다", () => {
+    renderWithCourse();
+    expect(within(card("제5회 밤섬마라톤")).getByRole("button", { name: "코스 보기" })).toBeInTheDocument();
+    expect(within(card("2026 JTBC 서울마라톤")).queryByRole("button", { name: "코스 보기" })).not.toBeInTheDocument();
+  });
+
+  test("코스 보기를 누르면 종목별 반환점을 보여주고, 다시 누르면 접힌다", () => {
+    renderWithCourse();
+    const race = card("제5회 밤섬마라톤");
+
+    fireEvent.click(within(race).getByRole("button", { name: "코스 보기" }));
+    expect(screen.getByRole("heading", { name: "대회 코스" })).toBeInTheDocument();
+    expect(screen.getByText("상암교 하부 반환")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "공식 코스 안내" })).toHaveAttribute("href", "http://bamseom.com/info/course.asp");
+
+    fireEvent.click(screen.getByRole("button", { name: "하프" }));
+    expect(screen.getByText("노을공원길 1차 반환")).toBeInTheDocument();
+    expect(screen.getByText("사천교 하부 2차 반환")).toBeInTheDocument();
+    expect(screen.queryByText("상암교 하부 반환")).not.toBeInTheDocument();
+
+    fireEvent.click(within(card("제5회 밤섬마라톤")).getByRole("button", { name: "코스 접기" }));
+    expect(screen.queryByRole("heading", { name: "대회 코스" })).not.toBeInTheDocument();
+  });
+
+  test("대회를 펼치면 그 대회만 남고, 전체 일정 보기를 누르면 목록으로 돌아온다", () => {
+    renderWithCourse();
+    fireEvent.click(within(card("제5회 밤섬마라톤")).getByRole("button", { name: "코스 보기" }));
+
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+    expect(screen.queryByRole("article", { name: "2026 JTBC 서울마라톤" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "전체 일정 보기" }));
+    expect(screen.getAllByRole("article")).toHaveLength(2);
+    expect(screen.queryByRole("heading", { name: "대회 코스" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "전체 일정 보기" })).not.toBeInTheDocument();
   });
 });

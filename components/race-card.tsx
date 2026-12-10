@@ -10,11 +10,15 @@ type Props = {
   today: string;
   /** Closure data when the race has segments to draw on the map. */
   closure: Race | null;
-  expanded: boolean;
-  onToggle: () => void;
+  closureExpanded: boolean;
+  onToggleClosure: () => void;
+  /** Whether a course line can be drawn for this race. */
+  hasCourse: boolean;
+  courseExpanded: boolean;
+  onToggleCourse: () => void;
 };
 
-export function RaceCard({ race, today, closure, expanded, onToggle }: Props) {
+export function RaceCard({ race, today, closure, closureExpanded, onToggleClosure, hasCourse, courseExpanded, onToggleCourse }: Props) {
   const status = race.cancelled ? "취소" : race.date < today ? "종료" : race.date === today ? "오늘" : null;
   const titleId = `race-${race.id}-title`;
 
@@ -71,8 +75,13 @@ export function RaceCard({ race, today, closure, expanded, onToggle }: Props) {
       )}
       <CardFooter className="flex flex-wrap gap-2">
         {closure && (
-          <Button variant={expanded ? "secondary" : "default"} onClick={onToggle} aria-expanded={expanded}>
-            {expanded ? "통제 구간 접기" : "통제 구간 보기"}
+          <Button variant={closureExpanded ? "secondary" : "default"} onClick={onToggleClosure} aria-expanded={closureExpanded}>
+            {closureExpanded ? "통제 구간 접기" : "통제 구간 보기"}
+          </Button>
+        )}
+        {hasCourse && !race.cancelled && (
+          <Button variant={courseExpanded ? "secondary" : "default"} onClick={onToggleCourse} aria-expanded={courseExpanded}>
+            {courseExpanded ? "코스 접기" : "코스 보기"}
           </Button>
         )}
         <a className={buttonVariants({ variant: "outline" })} href={race.officialUrl} target="_blank" rel="noopener noreferrer">

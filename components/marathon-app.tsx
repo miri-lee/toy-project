@@ -11,14 +11,19 @@ import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Item, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/item";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { Spinner } from "@/components/ui/spinner";
 import { closedSegmentIds, timeOptions, type Race } from "@/lib/closures";
+import { courseGeometry, courseOptions, getRaceCourses } from "@/lib/courses";
 import { formatDistance, formatDuration, formatRaceDate } from "@/lib/format";
 import { splitByDate, type Schedule, type ScheduledRace } from "@/lib/schedule";
 
 type RouteResult = { coordinates: LngLat[]; distanceM: number; durationS: number; avoidedCount: number; time: string };
+
+/** What the map is showing: one race's closures, one race's course, or nothing. */
+type View = { kind: "closure"; raceId: string } | { kind: "course"; raceId: string; courseId: string } | null;
 
 const TIMES = timeOptions();
 const DEFAULT_TIME = "08:00";
@@ -33,7 +38,7 @@ type Props = {
 };
 
 export function MarathonApp({ races, schedule, today }: Props) {
-  const [raceId, setRaceId] = useState<string | null>(null);
+  const [view, setView] = useState<View>(null);
   const [time, setTime] = useState(DEFAULT_TIME);
   const [selectedSegmentId, setSelectedSegmentId] = useState<string | null>(null);
   const [from, setFrom] = useState<PickedPlace | null>(null);
@@ -43,7 +48,13 @@ export function MarathonApp({ races, schedule, today }: Props) {
   const [routeError, setRouteError] = useState<string | null>(null);
   const [routing, setRouting] = useState(false);
 
-  const race = races.find((r) => r.id === raceId) ?? null;
+  const race = (view?.kind === "closure" && races.find((r) => r.id === view.raceId)) || null;
+  const courseRace = (view?.kind === "course" && schedule.races.find((r) => r.id === view.raceId)) || null;
+  const raceCourses = view?.kind === "course" ? getRaceCourses(view.raceId) : undefined;
+  const course = useMemo(
+    () => (raceCourses && view?.kind === "course" ? courseGeometry(raceCourses, view.courseId) : null),
+    [raceCourses, view]
+  );
   const closedIds = useMemo(() => (race ? closedSegmentIds(race, time) : []), [race, time]);
   const { upcoming, past } = useMemo(() => splitByDate(schedule.races, today), [schedule, today]);
   const selectedSegment = race?.segments.features.find((f) => f.properties.id === selectedSegmentId)?.properties;
@@ -58,24 +69,42 @@ export function MarathonApp({ races, schedule, today }: Props) {
     resetRoute();
   }
 
-  function toggleRace(id: string) {
-    setRaceId((current) => (current === id ? null : id));
+  function changeView(next: View) {
+    setView(next);
     setSelectedSegmentId(null);
     setPickTarget(null);
     resetRoute();
+    // The list collapses to one card, so bring the top of the panel back into view.
+    requestAnimationFrame(() => document.getElementById("races-heading")?.scrollIntoView({ block: "nearest" }));
   }
+
+  // While a race is open, the list shows only that race so its details sit right below it.
+  const openRace =
+    view === null
+      ? null
+      : (schedule.races.find((r) => (view.kind === "closure" ? r.closureRaceId === view.raceId : r.id === view.raceId)) ?? null);
 
   function renderCards(list: ScheduledRace[]) {
     return list.map((r) => {
       const closure = (r.closureRaceId && races.find((c) => c.id === r.closureRaceId)) || null;
+      const courses = getRaceCourses(r.id);
       return (
         <RaceCard
           key={r.id}
           race={r}
           today={today}
           closure={closure}
-          expanded={closure !== null && closure.id === raceId}
-          onToggle={() => closure && toggleRace(closure.id)}
+          closureExpanded={closure !== null && view?.kind === "closure" && view.raceId === closure.id}
+          onToggleClosure={() => {
+            if (!closure) return;
+            changeView(view?.kind === "closure" && view.raceId === closure.id ? null : { kind: "closure", raceId: closure.id });
+          }}
+          hasCourse={courses !== undefined}
+          courseExpanded={view?.kind === "course" && view.raceId === r.id}
+          onToggleCourse={() => {
+            if (!courses) return;
+            changeView(view?.kind === "course" && view.raceId === r.id ? null : { kind: "course", raceId: r.id, courseId: courseOptions(courses)[0].id });
+          }}
         />
       );
     });
@@ -124,39 +153,92 @@ export function MarathonApp({ races, schedule, today }: Props) {
       {/* Below lg the sections become grid items so the map can sit right after the time controls. */}
       <main className="contents lg:col-start-1 lg:row-start-2 lg:flex lg:min-w-0 lg:flex-col lg:gap-4 lg:overflow-y-auto lg:pb-4">
         <section aria-labelledby="races-heading" className="order-1 flex min-w-0 flex-col gap-3">
-          <h2 id="races-heading" className="font-heading text-lg font-semibold">
-            마라톤 일정
-          </h2>
-          <h3 className="text-sm font-medium text-muted-foreground">다가오는 대회</h3>
-          {upcoming.length > 0 ? (
-            renderCards(upcoming)
+          <div className="flex items-center justify-between gap-2">
+            <h2 id="races-heading" className="font-heading text-lg font-semibold">
+              마라톤 일정
+            </h2>
+            {openRace && (
+              <Button variant="ghost" size="sm" onClick={() => changeView(null)}>
+                전체 일정 보기
+              </Button>
+            )}
+          </div>
+          {openRace ? (
+            renderCards([openRace])
           ) : (
-            <Empty className="border">
-              <EmptyHeader>
-                <EmptyTitle>예정된 대회가 없습니다</EmptyTitle>
-                <EmptyDescription>새 대회 일정이 확인되면 여기에 추가됩니다.</EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          )}
-          {past.length > 0 && (
             <>
-              <h3 className="mt-2 text-sm font-medium text-muted-foreground">지난 대회</h3>
-              {renderCards(past)}
+              <h3 className="text-sm font-medium text-muted-foreground">다가오는 대회</h3>
+              {upcoming.length > 0 ? (
+                renderCards(upcoming)
+              ) : (
+                <Empty className="border">
+                  <EmptyHeader>
+                    <EmptyTitle>예정된 대회가 없습니다</EmptyTitle>
+                    <EmptyDescription>새 대회 일정이 확인되면 여기에 추가됩니다.</EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+              )}
+              {past.length > 0 && (
+                <>
+                  <h3 className="mt-2 text-sm font-medium text-muted-foreground">지난 대회</h3>
+                  {renderCards(past)}
+                </>
+              )}
+              <p className="text-xs text-muted-foreground">
+                일정과 취소 여부는 {schedule.checkedOn}에 각 대회 주최 측 공식 페이지에서 확인했습니다. 후보 대회는{" "}
+                {schedule.sources.map((source, i) => (
+                  <span key={source.url}>
+                    {i > 0 && ", "}
+                    <a className="underline underline-offset-2" href={source.url} target="_blank" rel="noopener noreferrer">
+                      {source.label}
+                    </a>
+                  </span>
+                ))}
+                에서 찾았습니다. 참가 전에 공식 페이지를 꼭 확인하세요.
+              </p>
             </>
           )}
-          <p className="text-xs text-muted-foreground">
-            일정과 취소 여부는 {schedule.checkedOn}에 각 대회 주최 측 공식 페이지에서 확인했습니다. 후보 대회는{" "}
-            {schedule.sources.map((source, i) => (
-              <span key={source.url}>
-                {i > 0 && ", "}
-                <a className="underline underline-offset-2" href={source.url} target="_blank" rel="noopener noreferrer">
-                  {source.label}
-                </a>
-              </span>
-            ))}
-            에서 찾았습니다. 참가 전에 공식 페이지를 꼭 확인하세요.
-          </p>
         </section>
+
+        {courseRace && raceCourses && view?.kind === "course" && (
+          <section aria-labelledby="course-heading" className="order-2 flex min-w-0 flex-col gap-3">
+            <div className="flex flex-col gap-0.5">
+              <h2 id="course-heading" className="font-heading text-lg font-semibold">
+                대회 코스
+              </h2>
+              <p className="text-sm text-muted-foreground">{courseRace.name}</p>
+            </div>
+            <ToggleGroup
+              aria-label="종목"
+              variant="outline"
+              value={[view.courseId]}
+              onValueChange={(value) => value[0] && changeView({ ...view, courseId: value[0] })}
+            >
+              {courseOptions(raceCourses).map((option) => (
+                <ToggleGroupItem key={option.id} value={option.id}>
+                  {option.label}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+            {course && (
+              <ul className="flex flex-col gap-1 text-sm">
+                {course.markers.map((marker) => (
+                  <li key={marker.label} className="flex items-center gap-2">
+                    <Badge variant={marker.kind === "start" ? "default" : "outline"}>{marker.kind === "start" ? "출발" : "반환"}</Badge>
+                    {marker.label}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="text-xs text-muted-foreground">
+              코스 선은 주최 측 코스도를 바탕으로 그린 근사치입니다. 세부 동선은{" "}
+              <a className="underline underline-offset-2" href={raceCourses.officialCourseUrl} target="_blank" rel="noopener noreferrer">
+                공식 코스 안내
+              </a>
+              에서 확인하세요.
+            </p>
+          </section>
+        )}
 
         {race && (
           <section aria-labelledby="time-heading" className="order-2 flex min-w-0 flex-col gap-3">
@@ -307,6 +389,7 @@ export function MarathonApp({ races, schedule, today }: Props) {
           race={race}
           closedIds={closedIds}
           route={route?.coordinates ?? null}
+          course={course}
           from={race ? (from?.point ?? null) : null}
           to={race ? (to?.point ?? null) : null}
           pickTarget={pickTarget}
